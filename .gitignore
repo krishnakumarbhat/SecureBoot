@@ -5,3 +5,4 @@ __pycache__/
 keys/
 flash/
 .pytest_cache/
+pico_secrets.py
