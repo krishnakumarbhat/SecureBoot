@@ -18,9 +18,12 @@ def load_ca(folder):
     if not key_file.exists():
         folder.mkdir(parents=True, exist_ok=True)
         key, cert = su.new_ca()
-        with os.fdopen(os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-            out.write(su.key_to_pem(key))
         cert_file.write_bytes(cert.public_bytes(su.PEM))
+        new = key_file.with_name("ca_key.pem.new")
+        new.unlink(missing_ok=True)
+        with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+            out.write(su.key_to_pem(key))
+        os.replace(new, key_file)  # last step: a key without its certificate cannot exist
     return serialization.load_pem_private_key(key_file.read_bytes(), None), x509.load_pem_x509_certificate(cert_file.read_bytes())
 
 

@@ -141,6 +141,24 @@ def test_a_power_cut_leaves_the_old_version_complete(tmp_path, monkeypatch, cut)
     assert len(list(tmp_path.glob("firmware-*"))) == 1
 
 
+def test_a_deeply_nested_package_is_rejected(authority):
+    deep = b'{"version":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+    with pytest.raises(su.UpdateRejected, match="cannot be read"):
+        su.verify_package(deep, authority[1])
+
+
+def test_an_interrupted_first_start_of_the_authority_is_repeated(tmp_path, monkeypatch):
+    def power_cut(*names):
+        raise OSError("power cut")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pki.os, "replace", power_cut)
+        with pytest.raises(OSError, match="power cut"):
+            pki.load_ca(tmp_path)
+    key, cert = pki.load_ca(tmp_path)
+    assert key.public_key() == cert.public_key()
+
+
 def test_other_key_types_are_refused(authority, tester):
     key = ec.generate_private_key(ec.SECP256R1())
     with pytest.raises(ValueError, match="only RSA"):

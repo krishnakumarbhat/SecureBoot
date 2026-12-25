@@ -117,7 +117,7 @@ def verify_package(package, ca_cert, installed_version=0):
         version, sums, chunks = box["version"], box["sha256"], [bytes.fromhex(c) for c in box["chunks"]]
         signature, pem = bytes.fromhex(box["signature"]), box["certificate"].encode()
         cert = check_certificate(pem, ca_cert)
-    except (ValueError, KeyError, TypeError, AttributeError) as problem:
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as problem:
         raise UpdateRejected("the package cannot be read") from problem
     if type(version) is not int or not chunks:
         raise UpdateRejected("the package cannot be read")
