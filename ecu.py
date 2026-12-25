@@ -1,71 +1,76 @@
-import socket
-import json
+"""ECU: receives an update, checks it, and installs it only if every check passes."""
+import argparse
 import hashlib
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import padding
-from cryptography.hazmat.primitives import hashes
+import json
+import os
+import pathlib
+import socket
+
+from cryptography import x509
+
+import secure_update as su
 
 
-def decrypt_hash(encrypted_hash, public_key):
-    decrypted_hash = public_key.verify(
-        encrypted_hash,
-        encrypted_hash,
-        padding.PSS(
-            mgf=padding.MGF1(hashes.SHA256()),
-            salt_length=padding.PSS.MAX_LENGTH
-        ),
-        hashes.SHA256()
-    )
-    return decrypted_hash
+def installed(folder):
+    """What the flash memory holds: version and name of the firmware file."""
+    state = folder / "installed.json"
+    return json.loads(state.read_text()) if state.exists() else {"version": 0, "file": None}
 
 
-def verify_hash(original_hash, decrypted_hash):
-    return original_hash == decrypted_hash
+def write_safely(file, data):
+    """The data is on the disk under another name before the rename."""
+    new = file.with_name(file.name + ".new")
+    with new.open("wb") as out:
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(new, file)
+
+
+def install(folder, version, firmware):
+    """The firmware gets its own file. The switch to it is one rename of installed.json, so version and firmware always fit together."""
+    folder.mkdir(parents=True, exist_ok=True)
+    file = folder / f"firmware-{version}-{hashlib.sha256(firmware).hexdigest()[:16]}.uf2"
+    write_safely(file, firmware)
+    write_safely(folder / "installed.json", json.dumps({"version": version, "file": file.name}).encode())
+    for old in folder.glob("firmware-*"):
+        if old != file:
+            old.unlink()
+
+
+def serve(server, ca_cert, folder, updates=None):
+    while updates is None or updates > 0:
+        client, address = server.accept()
+        with client:
+            client.settimeout(30)
+            try:
+                version, firmware = su.verify_package(su.receive_message(client), ca_cert, installed(folder)["version"])
+                install(folder, version, firmware)
+                answer = f"installed version {version}"
+            except su.UpdateRejected as problem:
+                answer = f"rejected: {problem}"
+            except OSError as problem:
+                answer = f"rejected: {problem}"
+            print(f"{address}: {answer}")
+            try:
+                su.send_message(client, answer.encode())
+            except OSError:
+                print("the sender has gone")
+        updates = None if updates is None else updates - 1
 
 
 def main():
-    # Load the public key from the file
-    public_key_file = "public_key.pem"
-    with open(public_key_file, "rb") as key_file:
-        public_key = serialization.load_pem_public_key(key_file.read())
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--host", default="localhost")
+    p.add_argument("--port", type=int, default=50000)
+    p.add_argument("--ca-cert", type=pathlib.Path, default=pathlib.Path("keys/ca_cert.pem"))
+    p.add_argument("--flash", type=pathlib.Path, default=pathlib.Path("flash"), help="folder that stands for the flash memory")
+    a = p.parse_args()
+    ca_cert = x509.load_pem_x509_certificate(a.ca_cert.read_bytes())
+    with socket.create_server((a.host, a.port)) as server:
+        print(f"ECU on {a.host}:{a.port}, installed version {installed(a.flash)['version']}")
+        serve(server, ca_cert, a.flash)
 
-    # Create a new server socket
-    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # host = socket.gethostbyname(socket.gethostname())
-    host = 'localhost'
-    # Set the server address and port
-    server_address = (host, 50000)
 
-    # Bind the socket to the server address
-    server_socket.bind(server_address)
-
-    # Listen for incoming connections
-    server_socket.listen(1)
-    print('Receiver is listening on {}:{}'.format(*server_address))
-
-    # Accept a connection from the sender
-    client_socket, client_address = server_socket.accept()
-    print('Connected to sender at {}:{}'.format(*client_address))
-
-    # Receive the encrypted file
-    received_file = "received_chunks.json"
-    with open(received_file, 'wb') as file:
-        while True:
-            data = client_socket.recv(4096)
-            if not data:
-                break
-            file.write(data)
-
-    print('File received successfully as {}'.format(received_file))
-
-    # Close the connection
-    client_socket.close()
-    server_socket.close()
-
-    # Load the received encrypted hashes from the file
-    # Load the received encrypted hashes from the file
-    with open(received_file, 'rb') as file:
-        data = json.load(file)
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -2,3 +2,7 @@ instance/
 *.db
 __pycache__/
 .env
+keys/
+flash/
+.pytest_cache/
+pico_secrets.py

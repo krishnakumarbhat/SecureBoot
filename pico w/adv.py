@@ -4,16 +4,14 @@ import time
 from umqtt.robust import MQTTClient
 import sys
 
+from pico_secrets import ADAFRUIT_IO_KEY, ADAFRUIT_USERNAME, WIFI_PASSWORD, WIFI_SSID  # your own file, see pico_secrets.example.py
+
 led=Pin("LED",Pin.OUT)                          # Onboard LED of pico w
 
-WIFI_SSID     = 'guru'
-WIFI_PASSWORD = 'guru1234'
 
 mqtt_client_id      = bytes('client_'+'12321', 'utf-8') # Just a random client ID
 
 ADAFRUIT_IO_URL     = 'io.adafruit.com' 
-ADAFRUIT_USERNAME   = 'sgrsgrsgz'
-ADAFRUIT_IO_KEY     = 'aio_dszC09KhBJZE9h9hcDpI1pQuGIvm'
 
 TOGGLE_FEED_ID      = 'led'
 

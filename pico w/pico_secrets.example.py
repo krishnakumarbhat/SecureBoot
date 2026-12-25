@@ -1,0 +1,5 @@
+"""Copy this file to pico_secrets.py on the Pico and fill it in. pico_secrets.py stays out of Git."""
+WIFI_SSID = ""
+WIFI_PASSWORD = ""
+ADAFRUIT_USERNAME = ""
+ADAFRUIT_IO_KEY = ""
