@@ -7,7 +7,7 @@
 
 {% if success %}
 <div class="alert alert-success">
-  File sent and received successfully!
+  The ECU checked the signature and installed the file.
 </div>
 {% endif %}
 
@@ -27,6 +27,10 @@
   <div class="form-group">
     <label for="port1">Client A Socket1 Port:</label>
     <input type="text" class="form-control" id="port1" name="port1" required>
+  </div>
+  <div class="form-group">
+    <label for="version">Version number</label>
+    <input type="number" min="1" class="form-control" id="version" name="version" value="1" required>
   </div>
   <div class="form-group">
     <label for="file">File:</label>
